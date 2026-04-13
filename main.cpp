@@ -9,9 +9,9 @@ int main() {
         "logs/server4.log"
     };
 
-    FileProcessor fp(4);
-    fp.processFiles(files);
-    fp.waitForAll();
+    FileProcessor fp(3);    // create a FileProcessor with 3 worker threads
+    fp.processFiles(files); // enqueues all files, returns right away
+    fp.waitForAll();        // blocks until every file is done
 
     const std::vector<FileResult>& results = fp.getResults();
 
@@ -23,12 +23,13 @@ int main() {
     std::cout << "=== Results ===\n\n";
 
     for (const FileResult& r : results) {
-        std::cout << "File: "    << r.filename     << "\n";
+        std::cout << "File: "      << r.filename     << "\n";
         std::cout << "  Lines:   " << r.totalLines   << "\n";
         std::cout << "  INFO:    " << r.infoCount    << "\n";
         std::cout << "  WARNING: " << r.warningCount << "\n";
         std::cout << "  ERROR:   " << r.errorCount   << "\n\n";
 
+        // accumulate totals while iterating
         totalLines   += r.totalLines;
         totalInfo    += r.infoCount;
         totalWarning += r.warningCount;
