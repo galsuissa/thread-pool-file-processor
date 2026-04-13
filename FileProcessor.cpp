@@ -12,6 +12,7 @@ void FileProcessor::processFile(const std::string& filePath) {
         return;
     }
 
+    // build the result locally so only need the lock at the end
     FileResult result;
     result.filename = filePath;
 
@@ -19,6 +20,7 @@ void FileProcessor::processFile(const std::string& filePath) {
     while (std::getline(file, line)) {
         result.totalLines++;
 
+        // ERROR is checked first since it's the most critical level
         if (line.find("ERROR") != std::string::npos)
             result.errorCount++;
         else if (line.find("WARNING") != std::string::npos)
@@ -27,10 +29,12 @@ void FileProcessor::processFile(const std::string& filePath) {
             result.infoCount++;
     }
 
+    // lock only when writing to the shared results vector
     std::lock_guard<std::mutex> lock(resultsMutex);
     results.push_back(result);
 }
 
+// enqueues one task per file - returns immediately, tasks run in the background
 void FileProcessor::processFiles(const std::vector<std::string>& filePaths) {
     for (const std::string& path : filePaths) {
         pool.enqueueTask([this, path] {
