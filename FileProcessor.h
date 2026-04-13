@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 #include <mutex>
+#include <condition_variable>
 #include "ThreadPool.h"
 
 struct FileResult {
@@ -18,9 +19,13 @@ class FileProcessor {
 public:
     FileProcessor(int numThreads);
 
-    // queue all files for processing and wait until they're all done
+    // enqueues all files for processing — returns immediately
     void processFiles(const std::vector<std::string>& filePaths);
 
+    // blocks until all enqueued files are done
+    void waitForAll();
+
+    // call only after waitForAll()
     const std::vector<FileResult>& getResults() const;
 
 private:
@@ -29,5 +34,7 @@ private:
     ThreadPool pool;
 
     std::vector<FileResult> results;
-    std::mutex resultsMutex; // guards results while threads are writing to it
+    std::mutex resultsMutex;
+    std::condition_variable allDone;
+    int pendingTasks = 0;
 };

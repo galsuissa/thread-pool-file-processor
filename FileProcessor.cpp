@@ -9,10 +9,14 @@ void FileProcessor::processFile(const std::string& filePath) {
     std::ifstream file(filePath);
     if (!file.is_open()) {
         std::cerr << "Could not open file: " << filePath << "\n";
+        // still need to decrement so waitForAll() doesn't hang
+        std::lock_guard<std::mutex> lock(resultsMutex);
+        if (--pendingTasks == 0)
+            allDone.notify_one();
         return;
     }
 
-    // build the result locally so only need the lock at the end
+    // build the result locally so we only need the lock at the end
     FileResult result;
     result.filename = filePath;
 
@@ -29,18 +33,29 @@ void FileProcessor::processFile(const std::string& filePath) {
             result.infoCount++;
     }
 
-    // lock only when writing to the shared results vector
     std::lock_guard<std::mutex> lock(resultsMutex);
     results.push_back(result);
+    if (--pendingTasks == 0)
+        allDone.notify_one();
 }
 
-// enqueues one task per file - returns immediately, tasks run in the background
 void FileProcessor::processFiles(const std::vector<std::string>& filePaths) {
+    {
+        std::lock_guard<std::mutex> lock(resultsMutex);
+        pendingTasks = static_cast<int>(filePaths.size());
+    }
+
     for (const std::string& path : filePaths) {
         pool.enqueueTask([this, path] {
             processFile(path);
         });
     }
+}
+
+// blocks until every file task has finished
+void FileProcessor::waitForAll() {
+    std::unique_lock<std::mutex> lock(resultsMutex);
+    allDone.wait(lock, [this] { return pendingTasks == 0; });
 }
 
 const std::vector<FileResult>& FileProcessor::getResults() const {
