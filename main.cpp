@@ -1,17 +1,25 @@
 #include <iostream>
+#include <chrono>
 #include "FileProcessor.h"
 
 int main() {
     std::vector<std::string> files = {
-        "logs/server1.log",
-        "logs/server2.log",
-        "logs/server3.log",
-        "logs/server4.log"
+        "logs/server_01.log",
+        "logs/server_02.log",
+        "logs/server_03.log",
+        "logs/server_04.log",
+        "logs/server_05.log",
+        "logs/server_06.log"
     };
+
+    auto start = std::chrono::steady_clock::now();
 
     FileProcessor fp(3);    // create a FileProcessor with 3 worker threads
     fp.processFiles(files); // enqueues all files, returns right away
     fp.waitForAll();        // blocks until every file is done
+
+    auto end = std::chrono::steady_clock::now();
+    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
 
     const std::vector<FileResult>& results = fp.getResults();
 
@@ -42,6 +50,7 @@ int main() {
     std::cout << "  INFO:    " << totalInfo        << "\n";
     std::cout << "  WARNING: " << totalWarning     << "\n";
     std::cout << "  ERROR:   " << totalError       << "\n";
+    std::cout << "\nProcessed in " << ms << " ms\n";
 
     return 0;
 }
