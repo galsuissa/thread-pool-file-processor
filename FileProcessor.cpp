@@ -4,21 +4,15 @@
 
 FileProcessor::FileProcessor(int numThreads) : pool(numThreads) {}
 
-// processes one file and stores the result
-void FileProcessor::processFile(const std::string& filePath) {
+FileResult parseFile(const std::string& filePath) {
+    FileResult result;
+    result.filename = filePath;
+
     std::ifstream file(filePath);
     if (!file.is_open()) {
         std::cerr << "Could not open file: " << filePath << "\n";
-        // still need to decrement so waitForAll() doesn't hang
-        std::lock_guard<std::mutex> lock(resultsMutex);
-        if (--pendingTasks == 0)
-            allDone.notify_one();
-        return;
+        return result;
     }
-
-    // build the result locally so we only need the lock at the end
-    FileResult result;
-    result.filename = filePath;
 
     std::string line;
     while (std::getline(file, line)) {
@@ -32,6 +26,13 @@ void FileProcessor::processFile(const std::string& filePath) {
         else if (line.find("INFO") != std::string::npos)
             result.infoCount++;
     }
+
+    return result;
+}
+
+// processes one file and stores the result — called from the thread pool
+void FileProcessor::processFile(const std::string& filePath) {
+    FileResult result = parseFile(filePath);
 
     std::lock_guard<std::mutex> lock(resultsMutex);
     results.push_back(result);
@@ -60,4 +61,11 @@ void FileProcessor::waitForAll() {
 
 const std::vector<FileResult>& FileProcessor::getResults() const {
     return results;
+}
+
+std::vector<FileResult> FileProcessor::processFilesSequentially(const std::vector<std::string>& filePaths) {
+    std::vector<FileResult> seqResults;
+    for (const std::string& path : filePaths)
+        seqResults.push_back(parseFile(path));
+    return seqResults;
 }

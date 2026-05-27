@@ -2,33 +2,11 @@
 #include <chrono>
 #include "FileProcessor.h"
 
-int main() {
-    std::vector<std::string> files = {
-        "logs/server_01.log",
-        "logs/server_02.log",
-        "logs/server_03.log",
-        "logs/server_04.log",
-        "logs/server_05.log",
-        "logs/server_06.log"
-    };
-
-    auto start = std::chrono::steady_clock::now();
-
-    FileProcessor fp(3);    // create a FileProcessor with 3 worker threads
-    fp.processFiles(files); // enqueues all files, returns right away
-    fp.waitForAll();        // blocks until every file is done
-
-    auto end = std::chrono::steady_clock::now();
-    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
-
-    const std::vector<FileResult>& results = fp.getResults();
-
+static void printResults(const std::vector<FileResult>& results) {
     int totalLines   = 0;
     int totalInfo    = 0;
     int totalWarning = 0;
     int totalError   = 0;
-
-    std::cout << "=== Results ===\n\n";
 
     for (const FileResult& r : results) {
         std::cout << "File: "      << r.filename     << "\n";
@@ -37,7 +15,6 @@ int main() {
         std::cout << "  WARNING: " << r.warningCount << "\n";
         std::cout << "  ERROR:   " << r.errorCount   << "\n\n";
 
-        // accumulate totals while iterating
         totalLines   += r.totalLines;
         totalInfo    += r.infoCount;
         totalWarning += r.warningCount;
@@ -50,7 +27,37 @@ int main() {
     std::cout << "  INFO:    " << totalInfo        << "\n";
     std::cout << "  WARNING: " << totalWarning     << "\n";
     std::cout << "  ERROR:   " << totalError       << "\n";
-    std::cout << "\nProcessed in " << ms << " ms\n";
+}
+
+int main() {
+    std::vector<std::string> files = {
+        "logs/server_01.log",
+        "logs/server_02.log",
+        "logs/server_03.log",
+        "logs/server_04.log",
+        "logs/server_05.log",
+        "logs/server_06.log"
+    };
+
+    // --- Parallel ---
+    auto start = std::chrono::steady_clock::now();
+
+    FileProcessor fp(3);
+    fp.processFiles(files);
+    fp.waitForAll();
+
+    auto end = std::chrono::steady_clock::now();
+    auto ms  = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
+
+    std::cout << "=== Parallel Results ===\n\n";
+    printResults(fp.getResults());
+    std::cout << "\nProcessed in " << ms << " ms\n\n";
+
+    // --- Sequential ---
+    std::cout << "=== Sequential Results ===\n\n";
+    std::vector<FileResult> seqResults = fp.processFilesSequentially(files);
+    printResults(seqResults);
+    std::cout << "\n";
 
     return 0;
 }

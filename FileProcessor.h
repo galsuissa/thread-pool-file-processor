@@ -14,6 +14,9 @@ struct FileResult {
     int errorCount   = 0;
 };
 
+// reads one log file and returns its stats
+FileResult parseFile(const std::string& filePath);
+
 // reads a list of .log files using a thread pool and collects per-file stats
 class FileProcessor {
 public:
@@ -27,6 +30,9 @@ public:
 
     // call only after waitForAll()
     const std::vector<FileResult>& getResults() const;
+
+    // processes files one by one without using the thread pool
+    std::vector<FileResult> processFilesSequentially(const std::vector<std::string>& filePaths);
 
 private:
     void processFile(const std::string& filePath);
