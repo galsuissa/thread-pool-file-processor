@@ -1,21 +1,23 @@
 # Thread Pool File Processor
 
-A C++ project focused on parallelism and multithreading. It processes multiple `.log` files concurrently using a custom-built thread pool, with each file analyzed for line counts and log level distribution (INFO, WARNING, ERROR).
+A C++ project focused on parallelism and multithreading. It processes multiple `.log` files using both a custom-built thread pool and a simple sequential loop, then compares their execution times.
 
 ## Features
 
 - Custom thread pool built from scratch using `std::thread`, `std::mutex`, and `std::condition_variable`
-- Parallel processing of multiple log files
+- Parallel and sequential processing of the same log files
 - Per-file summary: total lines, INFO, WARNING, and ERROR counts
 - Aggregated totals across all files
-- Processing time measurement
+- Side-by-side benchmark comparing sequential vs. parallel execution time
 
 ## How It Works
 
 1. `ThreadPool` manages a fixed number of worker threads. Tasks are submitted to a shared queue and picked up by whichever thread is free.
-2. `FileProcessor` takes a list of file paths, submits one task per file to the pool, and waits for all tasks to complete.
-3. Each task reads a file line by line and counts occurrences of `INFO`, `WARNING`, and `ERROR`.
-4. Results are collected safely using a mutex, then printed once all files are done.
+2. `FileProcessor` exposes two processing modes:
+   - `processFilesSequentially` — processes files one by one on the calling thread
+   - `processFiles` + `waitForAll` — submits one task per file to the thread pool and blocks until all are done
+3. Both modes share the same `parseFile` function, which reads a file line by line and counts `INFO`, `WARNING`, and `ERROR` occurrences.
+4. `main.cpp` runs the sequential mode first, then the parallel mode, and prints a benchmark summary at the end.
 
 ## Project Structure
 
@@ -23,9 +25,9 @@ A C++ project focused on parallelism and multithreading. It processes multiple `
 .
 ├── ThreadPool.h         # Thread pool interface
 ├── ThreadPool.cpp       # Thread pool implementation
-├── FileProcessor.h      # File processor interface
-├── FileProcessor.cpp    # File processor implementation
-├── main.cpp             # Entry point and output
+├── FileProcessor.h      # FileProcessor interface + parseFile declaration
+├── FileProcessor.cpp    # FileProcessor implementation + parseFile
+├── main.cpp             # Entry point, benchmark, and output
 └── logs/                # Input .log files
 ```
 
@@ -50,19 +52,13 @@ Make sure the `logs/` folder exists and contains `.log` files before running.
 ## Example Output
 
 ```
-=== Results ===
+=== Sequential Results ===
 
-File: logs/app_01.log
+File: logs/server_01.log
   Lines:   2771
   INFO:    1842
   WARNING: 612
   ERROR:   317
-
-File: logs/app_02.log
-  Lines:   6847
-  INFO:    4201
-  WARNING: 1534
-  ERROR:   1112
 
 ...
 
@@ -73,5 +69,29 @@ File: logs/app_02.log
   WARNING: 7201
   ERROR:   5160
 
-Processed in 14 ms
+Sequential time: 28 ms
+
+=== Parallel Results ===
+
+File: logs/server_01.log
+  Lines:   2771
+  INFO:    1842
+  WARNING: 612
+  ERROR:   317
+
+...
+
+=== Total ===
+  Files:   6
+  Lines:   33995
+  INFO:    21634
+  WARNING: 7201
+  ERROR:   5160
+
+Parallel time: 11 ms
+
+=== Benchmark ===
+  Sequential: 28 ms
+  Parallel:   11 ms
+  Speedup:    2.54x
 ```
