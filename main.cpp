@@ -39,25 +39,39 @@ int main() {
         "logs/server_06.log"
     };
 
-    // --- Parallel ---
-    auto start = std::chrono::steady_clock::now();
+    // --- Sequential ---
+    auto seqStart = std::chrono::steady_clock::now();
 
     FileProcessor fp(3);
+    std::vector<FileResult> seqResults = fp.processFilesSequentially(files);
+
+    auto seqEnd = std::chrono::steady_clock::now();
+    long long seqMs = std::chrono::duration_cast<std::chrono::milliseconds>(seqEnd - seqStart).count();
+
+    std::cout << "=== Sequential Results ===\n\n";
+    printResults(seqResults);
+    std::cout << "\nSequential time: " << seqMs << " ms\n\n";
+
+    // --- Parallel ---
+    auto parStart = std::chrono::steady_clock::now();
+
     fp.processFiles(files);
     fp.waitForAll();
 
-    auto end = std::chrono::steady_clock::now();
-    auto ms  = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
+    auto parEnd = std::chrono::steady_clock::now();
+    long long parMs = std::chrono::duration_cast<std::chrono::milliseconds>(parEnd - parStart).count();
 
     std::cout << "=== Parallel Results ===\n\n";
     printResults(fp.getResults());
-    std::cout << "\nProcessed in " << ms << " ms\n\n";
+    std::cout << "\nParallel time: " << parMs << " ms\n\n";
 
-    // --- Sequential ---
-    std::cout << "=== Sequential Results ===\n\n";
-    std::vector<FileResult> seqResults = fp.processFilesSequentially(files);
-    printResults(seqResults);
-    std::cout << "\n";
+    // --- Benchmark Summary ---
+    std::cout << "=== Benchmark ===\n";
+    std::cout << "  Sequential: " << seqMs << " ms\n";
+    std::cout << "  Parallel:   " << parMs << " ms\n";
+
+    if (parMs > 0)
+        std::cout << "  Speedup:    " << (double)seqMs / parMs << "x\n";
 
     return 0;
 }
